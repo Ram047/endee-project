@@ -1,0 +1,41 @@
+services:
+
+  # ── Endee vector database ──────────────────────────────────────────────────
+  endee:
+    image: endeeio/endee-server:latest
+    container_name: endee-server
+    ports:
+      - "8080:8080"
+    ulimits:
+      nofile: 100000
+    environment:
+      NDD_NUM_THREADS: 0          # 0 = auto-detect
+      NDD_AUTH_TOKEN: ""          # Set to a secret string to enable auth
+    volumes:
+      - endee-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── RAG API server ─────────────────────────────────────────────────────────
+  rag-api:
+    build: .
+    container_name: rag-api
+    ports:
+      - "8000:8000"
+    environment:
+      ENDEE_HOST: http://endee:8080
+      ENDEE_AUTH_TOKEN: ""        # Must match NDD_AUTH_TOKEN above
+      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+      INDEX_NAME: rag_knowledge_base
+      EMBED_MODEL: all-MiniLM-L6-v2
+    depends_on:
+      endee:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  endee-data:
